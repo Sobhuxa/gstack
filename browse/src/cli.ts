@@ -1152,6 +1152,13 @@ Refs:           After 'snapshot', use @e1, @e2... as selectors:
 
   let state = await ensureServer(globalFlags);
 
+  // ─── MCP Server (post-ensureServer) ─────────────────────────
+  if (command === 'mcp') {
+    const { runMcpServer } = await import('./mcp-server');
+    await runMcpServer();
+    process.exit(0);
+  }
+
   // ─── Pair-Agent (post-server, pre-dispatch) ──────────────
   if (command === 'pair-agent') {
     // Ensure headed mode — the user should see the browser window

@@ -43,7 +43,7 @@ TEAM_MODE=0
 NO_TEAM_MODE=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --host) [ -z "$2" ] && echo "Missing value for --host (expected claude, codex, kiro, factory, opencode, openclaw, hermes, gbrain, or auto)" >&2 && exit 1; HOST="$2"; shift 2 ;;
+    --host) [ -z "$2" ] && echo "Missing value for --host (expected claude, codex, kiro, factory, opencode, universal, openclaw, hermes, gbrain, or auto)" >&2 && exit 1; HOST="$2"; shift 2 ;;
     --host=*) HOST="${1#--host=}"; shift ;;
     --local) LOCAL_INSTALL=1; shift ;;
     --prefix)    SKILL_PREFIX=1; SKILL_PREFIX_FLAG=1; shift ;;
@@ -56,7 +56,7 @@ while [ $# -gt 0 ]; do
 done
 
 case "$HOST" in
-  claude|codex|kiro|factory|opencode|auto) ;;
+  claude|codex|kiro|factory|opencode|universal|auto) ;;
   openclaw)
     echo ""
     echo "OpenClaw integration uses a different model — OpenClaw spawns Claude Code"
@@ -91,7 +91,7 @@ case "$HOST" in
     echo "GBrain setup and brain skills ship from the GBrain repo."
     echo ""
     exit 0 ;;
-  *) echo "Unknown --host value: $HOST (expected claude, codex, kiro, factory, opencode, openclaw, hermes, gbrain, or auto)" >&2; exit 1 ;;
+  *) echo "Unknown --host value: $HOST (expected claude, codex, kiro, factory, opencode, universal, openclaw, hermes, gbrain, or auto)" >&2; exit 1 ;;
 esac
 
 # ─── Resolve skill prefix preference ─────────────────────────
@@ -155,6 +155,7 @@ INSTALL_CODEX=0
 INSTALL_KIRO=0
 INSTALL_FACTORY=0
 INSTALL_OPENCODE=0
+INSTALL_UNIVERSAL=0
 if [ "$HOST" = "auto" ]; then
   command -v claude >/dev/null 2>&1 && INSTALL_CLAUDE=1
   command -v codex >/dev/null 2>&1 && INSTALL_CODEX=1
@@ -175,6 +176,8 @@ elif [ "$HOST" = "factory" ]; then
   INSTALL_FACTORY=1
 elif [ "$HOST" = "opencode" ]; then
   INSTALL_OPENCODE=1
+elif [ "$HOST" = "universal" ]; then
+  INSTALL_UNIVERSAL=1
 fi
 
 migrate_direct_codex_install() {
@@ -318,6 +321,16 @@ if [ "$INSTALL_OPENCODE" -eq 1 ] && [ "$NEEDS_BUILD" -eq 0 ]; then
     cd "$SOURCE_GSTACK_DIR"
     bun install --frozen-lockfile 2>/dev/null || bun install
     bun run gen:skill-docs --host opencode
+  )
+fi
+
+# 1e. Generate .gstack/ Universal skill docs
+if [ "$INSTALL_UNIVERSAL" -eq 1 ] && [ "$NEEDS_BUILD" -eq 0 ]; then
+  log "Generating .gstack/ skill docs..."
+  (
+    cd "$SOURCE_GSTACK_DIR"
+    bun install --frozen-lockfile 2>/dev/null || bun install
+    bun run gen:skill-docs --host universal
   )
 fi
 
@@ -966,6 +979,42 @@ if [ "$INSTALL_OPENCODE" -eq 1 ]; then
   echo "gstack ready (opencode)."
   echo "  browse: $BROWSE_BIN"
   echo "  opencode skills: $OPENCODE_SKILLS"
+fi
+
+# 6d. Install for Universal
+if [ "$INSTALL_UNIVERSAL" -eq 1 ]; then
+  UNIVERSAL_SKILLS="$HOME/.gstack/skills"
+  UNIVERSAL_GSTACK="$UNIVERSAL_SKILLS/gstack"
+  mkdir -p "$UNIVERSAL_SKILLS"
+
+  # Reuse opencode-style runtime root logic for universal
+  mkdir -p "$UNIVERSAL_GSTACK" "$UNIVERSAL_GSTACK/browse" "$UNIVERSAL_GSTACK/gstack-upgrade" "$UNIVERSAL_GSTACK/review"
+  ln -snf "$SOURCE_GSTACK_DIR/bin" "$UNIVERSAL_GSTACK/bin"
+  ln -snf "$SOURCE_GSTACK_DIR/browse/dist" "$UNIVERSAL_GSTACK/browse/dist"
+  ln -snf "$SOURCE_GSTACK_DIR/browse/bin" "$UNIVERSAL_GSTACK/browse/bin"
+
+  if [ -f "$SOURCE_GSTACK_DIR/ETHOS.md" ]; then
+    ln -snf "$SOURCE_GSTACK_DIR/ETHOS.md" "$UNIVERSAL_GSTACK/ETHOS.md"
+  fi
+
+  ( cd "$SOURCE_GSTACK_DIR" && bun run gen:skill-docs --host universal )
+
+  # Link skills
+  for skill_dir in "$SOURCE_GSTACK_DIR/.gstack/skills"/gstack*/; do
+    if [ -f "$skill_dir/SKILL.md" ]; then
+      skill_name="$(basename "$skill_dir")"
+      [ "$skill_name" = "gstack" ] && continue
+      target="$UNIVERSAL_SKILLS/$skill_name"
+      ln -snf "$skill_dir" "$target"
+    fi
+  done
+
+  echo "gstack ready (universal)."
+  echo "  browse: $BROWSE_BIN"
+  echo "  universal skills: $UNIVERSAL_SKILLS"
+  echo ""
+  echo "To use with any AI tool via MCP, configure it to run:"
+  echo "  $BROWSE_BIN mcp"
 fi
 
 # 7. Create .agents/ sidecar symlinks for the real Codex skill target.
