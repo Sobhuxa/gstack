@@ -87,6 +87,9 @@ Three escalating modes:
 - **Headless** (default). Daemon runs Chromium with no visible window. Fastest,
   cheapest, what skills like `/qa`, `/design-review`, `/benchmark` use by
   default.
+- **MCP (Model Context Protocol)**. Use the gstack browser with any AI tool
+  that supports MCP (Windsurf, Roo Code, Claude Desktop). Run `$B mcp` to
+  start the JSON-RPC server over stdio.
 - **Headed via `$B connect`**. Same daemon, but Chromium is visible (rebranded
   as "GStack Browser") with the Side Panel extension auto-loaded. You watch
   every command tick through in real time.
